@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task 8 - Jobs & Caching</title>
+  <style>
+    body {
+      margin: 0; min-height: 100vh; font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      color: #f1f1f1; display: flex; flex-direction: column; align-items: center;
+      padding: 2.5rem 1rem; box-sizing: border-box;
+    }
+    h1 { margin-bottom: 0.2rem; }
+    .subtitle { color: #aaa; font-size: 0.85rem; margin-bottom: 2rem; text-align: center; }
+    .card {
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px; padding: 1.8rem; width: 420px; max-width: 100%;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4); margin-bottom: 1.5rem;
+    }
+    h2 { margin-top: 0; font-size: 1.1rem; }
+    input {
+      width: 100%; padding: 0.6rem; margin-bottom: 0.8rem; border: none;
+      border-radius: 8px; background: rgba(255,255,255,0.1); color: #fff; box-sizing: border-box;
+    }
+    button {
+      padding: 0.6rem 1.2rem; border: none; border-radius: 8px;
+      background: #6c63ff; color: white; font-weight: bold; cursor: pointer;
+      transition: background 0.3s; width: 100%;
+    }
+    button:hover { background: #574fd6; }
+    .status-box {
+      margin-top: 1rem; padding: 0.8rem; border-radius: 8px;
+      background: rgba(255,255,255,0.05); font-size: 0.85rem; min-height: 20px;
+    }
+    .status-queued { color: #e0a956; }
+    .status-processing { color: #4a8fe0; }
+    .status-completed { color: #4caf50; }
+    .cache-tag {
+      display: inline-block; padding: 0.2rem 0.6rem; border-radius: 6px;
+      font-size: 0.7rem; font-weight: bold; margin-bottom: 0.6rem;
+    }
+    .cache-hit { background: rgba(76,175,80,0.2); color: #4caf50; }
+    .cache-miss { background: rgba(224,86,86,0.2); color: #e05656; }
+  </style>
+</head>
+<body>
+
+  <h1>⚙️ Background Jobs & Caching</h1>
+  <p class="subtitle">Task 8 — Middleware, job queue, server-side caching</p>
+
+  <div class="card">
+    <h2>📄 Generate Report (Background Job)</h2>
+    <input type="text" id="reportTitle" placeholder="Report title" value="Monthly Sales">
+    <input type="number" id="reportRows" placeholder="Number of rows" value="250">
+    <button id="generateBtn">Queue Job</button>
+    <div class="status-box" id="jobStatus">No job started yet.</div>
+  </div>
+
+  <div class="card">
+    <h2>📊 Cached Stats Endpoint</h2>
+    <p style="color:#aaa; font-size:0.8rem; margin-top:-0.5rem;">
+      Click twice quickly — first call is slow (cache miss), second is instant (cache hit). Cache expires after 15s.
+    </p>
+    <button id="fetchStatsBtn">Fetch Stats</button>
+    <div class="status-box" id="statsResult">No data fetched yet.</div>
+  </div>
+
+  <script>
+    // ---- Background job ----
+    const generateBtn = document.getElementById('generateBtn');
+    const jobStatus = document.getElementById('jobStatus');
+
+    generateBtn.addEventListener('click', async () => {
+      const title = document.getElementById('reportTitle').value.trim();
+      const rows = document.getElementById('reportRows').value;
+
+      jobStatus.className = 'status-box status-queued';
+      jobStatus.textContent = 'Queuing job...';
+
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, rows: Number(rows) })
+      });
+      const job = await res.json();
+
+      jobStatus.className = 'status-box status-queued';
+      jobStatus.textContent = `Job #${job.jobId} queued. Polling for status...`;
+
+      pollJob(job.jobId);
+    });
+
+    function pollJob(id) {
+      const interval = setInterval(async () => {
+        const res = await fetch(`/api/jobs/${id}`);
+        const job = await res.json();
+
+        if (job.status === 'processing') {
+          jobStatus.className = 'status-box status-processing';
+          jobStatus.textContent = `Job #${id} is processing in the background...`;
+        } else if (job.status === 'completed') {
+          jobStatus.className = 'status-box status-completed';
+          jobStatus.textContent = `✅ ${job.result}`;
+          clearInterval(interval);
+        }
+      }, 800);
+    }
+
+    // ---- Cached stats ----
+    const fetchStatsBtn = document.getElementById('fetchStatsBtn');
+    const statsResult = document.getElementById('statsResult');
+
+    fetchStatsBtn.addEventListener('click', async () => {
+      statsResult.innerHTML = 'Fetching...';
+      const start = Date.now();
+
+      const res = await fetch('/api/stats');
+      const data = await res.json();
+      const elapsed = Date.now() - start;
+
+      const tag = data.cached
+        ? '<span class="cache-tag cache-hit">CACHE HIT</span>'
+        : '<span class="cache-tag cache-miss">CACHE MISS</span>';
+
+      statsResult.innerHTML = `
+        ${tag}<br>
+        Users: ${data.totalUsers} | Notes: ${data.totalNotes}<br>
+        <small style="color:#888;">Took ${elapsed}ms</small>
+      `;
+    });
+  </script>
+</body>
+</html>

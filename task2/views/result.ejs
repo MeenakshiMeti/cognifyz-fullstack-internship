@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Task 2 - Success</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex;
+      align-items: center; justify-content: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(160deg, #0d1117, #161b22, #1c2128);
+      color: #e6edf3;
+    }
+    .card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(45,212,191,0.18);
+      border-radius: 16px; padding: 2.5rem; width: 440px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    h2 { color: #2dd4bf; text-align: center; }
+    .detail { margin: 0.4rem 0; font-size: 0.9rem; }
+    .detail strong { color: #8b949e; }
+    table { width: 100%; margin-top: 1.5rem; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: left; }
+    th { color: #8b949e; font-weight: 600; }
+    a { display: inline-block; margin-top: 1.5rem; color: #2dd4bf; text-decoration: none; }
+    a:hover { color: #5eead4; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>✅ Account Created</h2>
+    <p class="detail"><strong>Username:</strong> <%= entry.username %></p>
+    <p class="detail"><strong>Email:</strong> <%= entry.email %></p>
+    <p class="detail"><strong>Age:</strong> <%= entry.age %></p>
+    <p class="detail"><strong>Submitted:</strong> <%= entry.submittedAt %></p>
+
+    <h3 style="margin-top:1.5rem; font-size:0.92rem; color:#8b949e;">All Stored Submissions (temp server storage)</h3>
+    <table>
+      <tr><th>#</th><th>Username</th><th>Email</th><th>Age</th></tr>
+      <% allSubmissions.forEach(function(sub, i) { %>
+        <tr>
+          <td><%= i + 1 %></td>
+          <td><%= sub.username %></td>
+          <td><%= sub.email %></td>
+          <td><%= sub.age %></td>
+        </tr>
+      <% }); %>
+    </table>
+
+    <a href="/">← Add another</a>
+  </div>
+</body>
+</html>

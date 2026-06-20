@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task 4 - Validation & DOM</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(160deg, #0d1117, #161b22, #1c2128);
+      color: #e6edf3; display: flex; flex-direction: column; align-items: center;
+    }
+    nav {
+      display: flex; gap: 1.5rem; padding: 1.2rem 0; margin-bottom: 1rem;
+    }
+    nav a {
+      color: #8b949e; text-decoration: none; font-weight: 600;
+      padding: 0.4rem 1rem; border-radius: 8px; transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    nav a.active, nav a:hover {
+      background: rgba(45,212,191,0.12); color: #2dd4bf;
+    }
+    .card {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(45,212,191,0.18);
+      border-radius: 16px; padding: 2.2rem; width: 400px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    }
+    h2 { text-align: center; margin-top: 0; color: #f0f6fc; }
+    label { display: block; font-size: 0.85rem; color: #8b949e; margin-bottom: 0.3rem; }
+    input {
+      width: 100%; padding: 0.6rem; margin-bottom: 0.4rem; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px; background: rgba(255,255,255,0.03); color: #e6edf3; box-sizing: border-box;
+      transition: border-color 0.2s;
+    }
+    input:focus { outline: none; border-color: #2dd4bf; }
+    .strength-bar {
+      height: 6px; border-radius: 4px; background: rgba(255,255,255,0.06);
+      margin-bottom: 0.3rem; overflow: hidden;
+    }
+    .strength-fill {
+      height: 100%; width: 0%; transition: width 0.4s ease, background 0.4s ease;
+    }
+    .strength-label { font-size: 0.78rem; margin-bottom: 1rem; display: block; color: #8b949e; }
+    .error { color: #f87171; font-size: 0.75rem; margin: -0.3rem 0 0.8rem; display: block; }
+    button {
+      width: 100%; padding: 0.7rem; border: none; border-radius: 8px;
+      background: #2dd4bf; color: #06231f; font-weight: 700; cursor: pointer;
+      transition: background 0.3s, transform 0.15s;
+    }
+    button:hover { background: #5eead4; transform: translateY(-1px); }
+
+    .task-input-row { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; }
+    .task-input-row input { margin-bottom: 0; }
+    .task-input-row button { width: auto; padding: 0.6rem 1.1rem; }
+    ul#taskList { list-style: none; padding: 0; margin: 0; }
+    .task-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+      padding: 0.7rem 1rem; border-radius: 10px; margin-bottom: 0.6rem;
+      animation: slideIn 0.3s ease;
+    }
+    .task-item.done span { text-decoration: line-through; color: #6e7681; }
+    .task-item .actions button {
+      width: auto; padding: 0.3rem 0.6rem; font-size: 0.75rem; margin-left: 0.4rem;
+      background: rgba(255,255,255,0.08); color: #e6edf3;
+    }
+    .task-item .actions button.done-btn { background: #34d399; color: #06231f; }
+    .task-item .actions button.del-btn { background: #f87171; color: #2b0a0a; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .empty-msg { color: #6e7681; text-align: center; font-size: 0.85rem; }
+    .view { display: none; }
+    .view.active { display: block; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a href="#signup" data-route="signup">Sign Up</a>
+    <a href="#tasks" data-route="tasks">Task List</a>
+  </nav>
+
+  <div class="view card" id="view-signup">
+    <h2>Create Account</h2>
+    <form id="signupForm" novalidate>
+      <label for="username">Username</label>
+      <input type="text" id="username" placeholder="At least 3 characters">
+      <span class="error" id="usernameError"></span>
+
+      <label for="password">Password</label>
+      <input type="password" id="password" placeholder="Try typing a password...">
+      <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+      <span class="strength-label" id="strengthLabel">Strength: —</span>
+      <span class="error" id="passwordError"></span>
+
+      <button type="submit">Sign Up</button>
+    </form>
+  </div>
+
+  <div class="view card" id="view-tasks">
+    <h2>My Tasks</h2>
+    <div class="task-input-row">
+      <input type="text" id="taskInput" placeholder="Add a new task...">
+      <button id="addTaskBtn">Add</button>
+    </div>
+    <ul id="taskList"></ul>
+    <p class="empty-msg" id="emptyMsg">No tasks yet — add one above.</p>
+  </div>
+
+  <script>
+    const routes = ['signup', 'tasks'];
+    const navLinks = document.querySelectorAll('nav a');
+
+    function navigateTo(route) {
+      if (!routes.includes(route)) route = 'signup';
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + route).classList.add('active');
+      navLinks.forEach(link => link.classList.toggle('active', link.dataset.route === route));
+      window.location.hash = route;
+    }
+
+    navLinks.forEach(link => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        navigateTo(link.dataset.route);
+      });
+    });
+
+    window.addEventListener('hashchange', () => {
+      navigateTo(window.location.hash.replace('#', ''));
+    });
+
+    navigateTo(window.location.hash.replace('#', '') || 'signup');
+
+    const passwordInput = document.getElementById('password');
+    const strengthFill = document.getElementById('strengthFill');
+    const strengthLabel = document.getElementById('strengthLabel');
+
+    function checkPasswordStrength(pwd) {
+      let score = 0;
+      if (pwd.length >= 6) score++;
+      if (pwd.length >= 10) score++;
+      if (/[A-Z]/.test(pwd)) score++;
+      if (/[0-9]/.test(pwd)) score++;
+      if (/[^A-Za-z0-9]/.test(pwd)) score++;
+      return score;
+    }
+
+    passwordInput.addEventListener('input', () => {
+      const pwd = passwordInput.value;
+      const score = checkPasswordStrength(pwd);
+      const percent = (score / 5) * 100;
+      strengthFill.style.width = percent + '%';
+
+      if (pwd.length === 0) {
+        strengthFill.style.background = 'transparent';
+        strengthLabel.textContent = 'Strength: —';
+      } else if (score <= 2) {
+        strengthFill.style.background = '#f87171';
+        strengthLabel.textContent = 'Strength: Weak';
+      } else if (score <= 3) {
+        strengthFill.style.background = '#fbbf24';
+        strengthLabel.textContent = 'Strength: Medium';
+      } else {
+        strengthFill.style.background = '#34d399';
+        strengthLabel.textContent = 'Strength: Strong';
+      }
+    });
+
+    document.getElementById('signupForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = passwordInput.value;
+      const usernameError = document.getElementById('usernameError');
+      const passwordError = document.getElementById('passwordError');
+
+      usernameError.textContent = '';
+      passwordError.textContent = '';
+      let valid = true;
+
+      if (username.length < 3) {
+        usernameError.textContent = 'Username must be at least 3 characters.';
+        valid = false;
+      }
+      const score = checkPasswordStrength(password);
+      if (score < 3) {
+        passwordError.textContent = 'Password is too weak. Add length, numbers, symbols, or capitals.';
+        valid = false;
+      }
+      if (valid) {
+        alert(`Welcome, ${username}! Your account would be created here.`);
+        document.getElementById('signupForm').reset();
+        strengthFill.style.width = '0%';
+        strengthLabel.textContent = 'Strength: —';
+      }
+    });
+
+    const taskInput = document.getElementById('taskInput');
+    const addTaskBtn = document.getElementById('addTaskBtn');
+    const taskList = document.getElementById('taskList');
+    const emptyMsg = document.getElementById('emptyMsg');
+
+    function updateEmptyMsg() {
+      emptyMsg.style.display = taskList.children.length === 0 ? 'block' : 'none';
+    }
+
+    function addTask(text) {
+      const li = document.createElement('li');
+      li.className = 'task-item';
+      const span = document.createElement('span');
+      span.textContent = text;
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const doneBtn = document.createElement('button');
+      doneBtn.textContent = '✓';
+      doneBtn.className = 'done-btn';
+      doneBtn.addEventListener('click', () => li.classList.toggle('done'));
+      const delBtn = document.createElement('button');
+      delBtn.textContent = '✕';
+      delBtn.className = 'del-btn';
+      delBtn.addEventListener('click', () => { li.remove(); updateEmptyMsg(); });
+      actions.appendChild(doneBtn);
+      actions.appendChild(delBtn);
+      li.appendChild(span);
+      li.appendChild(actions);
+      taskList.appendChild(li);
+      updateEmptyMsg();
+    }
+
+    addTaskBtn.addEventListener('click', () => {
+      const text = taskInput.value.trim();
+      if (text === '') return;
+      addTask(text);
+      taskInput.value = '';
+      taskInput.focus();
+    });
+
+    taskInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addTaskBtn.click();
+    });
+
+    updateEmptyMsg();
+  </script>
+</body>
+</html>

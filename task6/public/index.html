@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task 6 - Auth + DB Notes</title>
+  <style>
+    body {
+      margin: 0; min-height: 100vh; font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      color: #f1f1f1; display: flex; flex-direction: column; align-items: center;
+      padding: 2rem 1rem; box-sizing: border-box;
+    }
+    h1 { margin-bottom: 0.2rem; }
+    .subtitle { color: #aaa; font-size: 0.85rem; margin-bottom: 1.5rem; text-align: center; }
+    .card {
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px; padding: 1.8rem; width: 420px; max-width: 100%;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4); margin-bottom: 1.2rem;
+    }
+    input, textarea {
+      width: 100%; padding: 0.6rem; margin-bottom: 0.8rem; border: none;
+      border-radius: 8px; background: rgba(255,255,255,0.1); color: #fff;
+      box-sizing: border-box; font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 60px; }
+    button {
+      padding: 0.6rem 1.2rem; border: none; border-radius: 8px;
+      background: #6c63ff; color: white; font-weight: bold; cursor: pointer;
+      transition: background 0.3s; width: 100%;
+    }
+    button:hover { background: #574fd6; }
+    .toggle-link { text-align: center; font-size: 0.8rem; color: #aaa; margin-top: 0.5rem; }
+    .toggle-link a { color: #9d97ff; cursor: pointer; text-decoration: underline; }
+    .error-msg { color: #ff8080; font-size: 0.85rem; margin-bottom: 0.6rem; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      width: 420px; max-width: 100%; margin-bottom: 1rem;
+    }
+    .topbar button { width: auto; padding: 0.4rem 0.9rem; font-size: 0.8rem; background: rgba(255,255,255,0.1); }
+    #notesContainer { width: 420px; max-width: 100%; }
+    .note-card {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 1rem 1.2rem; margin-bottom: 0.8rem;
+    }
+    .note-card h3 { margin: 0 0 0.3rem; }
+    .note-card p { margin: 0 0 0.8rem; color: #cfcfcf; font-size: 0.9rem; white-space: pre-wrap; }
+    .note-actions { display: flex; gap: 0.6rem; }
+    .note-actions button { padding: 0.4rem 0.9rem; font-size: 0.8rem; width: auto; }
+    .edit-btn { background: #4a8fe0; }
+    .del-btn { background: #e05656; }
+    .hidden { display: none; }
+    .empty-msg { color: #888; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <h1>🔐 Notes (DB + Auth)</h1>
+  <p class="subtitle">MongoDB + JWT authentication — notes are private per user</p>
+
+  <!-- AUTH VIEW -->
+  <div class="card" id="authView">
+    <div id="authError" class="error-msg"></div>
+    <input type="text" id="authUsername" placeholder="Username">
+    <input type="password" id="authPassword" placeholder="Password">
+    <button id="authSubmitBtn">Login</button>
+    <p class="toggle-link">
+      <span id="toggleText">Don't have an account? <a id="toggleLink">Register</a></span>
+    </p>
+  </div>
+
+  <!-- NOTES VIEW (shown after login) -->
+  <div class="hidden" id="notesView" style="width:100%; display:flex; flex-direction:column; align-items:center;">
+    <div class="topbar">
+      <span id="welcomeText"></span>
+      <button id="logoutBtn">Logout</button>
+    </div>
+
+    <div class="card">
+      <div id="noteError" class="error-msg"></div>
+      <input type="text" id="titleInput" placeholder="Note title">
+      <textarea id="contentInput" placeholder="Note content..."></textarea>
+      <button id="saveBtn">Add Note</button>
+    </div>
+
+    <div id="notesContainer"></div>
+  </div>
+
+  <script>
+    let mode = 'login'; // or 'register'
+    let token = localStorage.getItem('token');
+    let username = localStorage.getItem('username');
+    let editingId = null;
+
+    const authView = document.getElementById('authView');
+    const notesView = document.getElementById('notesView');
+    const authUsername = document.getElementById('authUsername');
+    const authPassword = document.getElementById('authPassword');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+    const authError = document.getElementById('authError');
+    const toggleLink = document.getElementById('toggleLink');
+    const toggleText = document.getElementById('toggleText');
+    const welcomeText = document.getElementById('welcomeText');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    const titleInput = document.getElementById('titleInput');
+    const contentInput = document.getElementById('contentInput');
+    const saveBtn = document.getElementById('saveBtn');
+    const noteError = document.getElementById('noteError');
+    const notesContainer = document.getElementById('notesContainer');
+
+    function showNotesView() {
+      authView.classList.add('hidden');
+      notesView.classList.remove('hidden');
+      welcomeText.textContent = `Logged in as ${username}`;
+      fetchNotes();
+    }
+
+    function showAuthView() {
+      notesView.classList.add('hidden');
+      authView.classList.remove('hidden');
+    }
+
+    toggleLink.addEventListener('click', () => {
+      mode = mode === 'login' ? 'register' : 'login';
+      authSubmitBtn.textContent = mode === 'login' ? 'Login' : 'Register';
+      toggleText.innerHTML = mode === 'login'
+        ? `Don't have an account? <a id="toggleLink">Register</a>`
+        : `Already have an account? <a id="toggleLink">Login</a>`;
+      document.getElementById('toggleLink').addEventListener('click', () => toggleLink.click());
+      authError.textContent = '';
+    });
+
+    authSubmitBtn.addEventListener('click', async () => {
+      authError.textContent = '';
+      const u = authUsername.value.trim();
+      const p = authPassword.value;
+
+      if (!u || !p) {
+        authError.textContent = 'Username and password are required.';
+        return;
+      }
+
+      const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: u, password: p })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          authError.textContent = data.error || 'Something went wrong.';
+          return;
+        }
+
+        token = data.token;
+        username = data.username;
+        localStorage.setItem('token', token);
+        localStorage.setItem('username', username);
+
+        authUsername.value = '';
+        authPassword.value = '';
+        showNotesView();
+      } catch (err) {
+        authError.textContent = 'Network error. Is the server running?';
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('username');
+      token = null;
+      username = null;
+      showAuthView();
+    });
+
+    // ----- Notes CRUD (authenticated) -----
+
+    async function fetchNotes() {
+      const res = await fetch('/api/notes', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.status === 401) { logoutBtn.click(); return; }
+      const notes = await res.json();
+      renderNotes(notes);
+    }
+
+    function renderNotes(notes) {
+      notesContainer.innerHTML = '';
+      if (notes.length === 0) {
+        notesContainer.innerHTML = '<p class="empty-msg">No notes yet — add one above.</p>';
+        return;
+      }
+      notes.forEach(note => {
+        const div = document.createElement('div');
+        div.className = 'note-card';
+        div.innerHTML = `
+          <h3>${escapeHtml(note.title)}</h3>
+          <p>${escapeHtml(note.content)}</p>
+          <div class="note-actions">
+            <button class="edit-btn" data-id="${note._id}">Edit</button>
+            <button class="del-btn" data-id="${note._id}">Delete</button>
+          </div>
+        `;
+        notesContainer.appendChild(div);
+      });
+      document.querySelectorAll('.edit-btn').forEach(btn =>
+        btn.addEventListener('click', () => startEdit(btn.dataset.id, notes))
+      );
+      document.querySelectorAll('.del-btn').forEach(btn =>
+        btn.addEventListener('click', () => deleteNote(btn.dataset.id))
+      );
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function startEdit(id, notes) {
+      const note = notes.find(n => n._id === id);
+      if (!note) return;
+      titleInput.value = note.title;
+      contentInput.value = note.content;
+      editingId = id;
+      saveBtn.textContent = 'Update Note';
+    }
+
+    saveBtn.addEventListener('click', async () => {
+      noteError.textContent = '';
+      const title = titleInput.value.trim();
+      const content = contentInput.value.trim();
+
+      if (!title) {
+        noteError.textContent = 'Title is required.';
+        return;
+      }
+
+      const url = editingId ? `/api/notes/${editingId}` : '/api/notes';
+      const method = editingId ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ title, content })
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        noteError.textContent = err.error || 'Something went wrong.';
+        return;
+      }
+
+      titleInput.value = '';
+      contentInput.value = '';
+      editingId = null;
+      saveBtn.textContent = 'Add Note';
+      fetchNotes();
+    });
+
+    async function deleteNote(id) {
+      await fetch(`/api/notes/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchNotes();
+    }
+
+    // ----- Init -----
+    if (token && username) {
+      showNotesView();
+    }
+  </script>
+</body>
+</html>

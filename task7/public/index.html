@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task 7 - GitHub Lookup</title>
+  <style>
+    body {
+      margin: 0; min-height: 100vh; font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      color: #f1f1f1; display: flex; flex-direction: column; align-items: center;
+      padding: 2.5rem 1rem; box-sizing: border-box;
+    }
+    h1 { margin-bottom: 0.2rem; }
+    .subtitle { color: #aaa; font-size: 0.85rem; margin-bottom: 1.8rem; text-align: center; }
+    .search-row {
+      display: flex; gap: 0.6rem; width: 380px; max-width: 100%; margin-bottom: 1.5rem;
+    }
+    input {
+      flex: 1; padding: 0.7rem; border: none; border-radius: 8px;
+      background: rgba(255,255,255,0.1); color: #fff; box-sizing: border-box;
+    }
+    button {
+      padding: 0.7rem 1.3rem; border: none; border-radius: 8px;
+      background: #6c63ff; color: white; font-weight: bold; cursor: pointer;
+      transition: background 0.3s;
+    }
+    button:hover { background: #574fd6; }
+    .card {
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px; padding: 1.8rem; width: 380px; max-width: 100%;
+      text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+      display: none;
+    }
+    .card.visible { display: block; animation: fadeIn 0.4s ease; }
+    .card img {
+      width: 90px; height: 90px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.2); margin-bottom: 0.8rem;
+    }
+    .card h2 { margin: 0; }
+    .card .username { color: #9d97ff; font-size: 0.9rem; margin-bottom: 0.6rem; }
+    .card p.bio { color: #cfcfcf; font-size: 0.85rem; margin-bottom: 1rem; }
+    .stats { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 1rem; }
+    .stats div { font-size: 0.8rem; color: #aaa; }
+    .stats strong { display: block; font-size: 1.1rem; color: #fff; }
+    .card a {
+      color: #9d97ff; font-size: 0.8rem; text-decoration: none;
+    }
+    .error-box {
+      background: rgba(255,80,80,0.12); border: 1px solid rgba(255,80,80,0.3);
+      border-radius: 10px; padding: 0.9rem 1.2rem; width: 380px; max-width: 100%;
+      color: #ffb3b3; font-size: 0.85rem; display: none;
+    }
+    .error-box.visible { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🔍 GitHub Profile Lookup</h1>
+  <p class="subtitle">Task 7 — External API integration, Bearer auth, rate limiting & error handling</p>
+
+  <div class="search-row">
+    <input type="text" id="usernameInput" placeholder="Enter a GitHub username..." value="torvalds">
+    <button id="searchBtn">Search</button>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="card" id="profileCard">
+    <img id="avatar" src="" alt="avatar">
+    <h2 id="name"></h2>
+    <div class="username" id="login"></div>
+    <p class="bio" id="bio"></p>
+    <div class="stats">
+      <div><strong id="followers">0</strong>Followers</div>
+      <div><strong id="repos">0</strong>Repos</div>
+    </div>
+    <a id="profileLink" href="#" target="_blank">View on GitHub →</a>
+  </div>
+
+  <script>
+    const usernameInput = document.getElementById('usernameInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const profileCard = document.getElementById('profileCard');
+    const errorBox = document.getElementById('errorBox');
+
+    async function searchUser() {
+      const username = usernameInput.value.trim();
+      errorBox.classList.remove('visible');
+      profileCard.classList.remove('visible');
+
+      if (!username) return;
+
+      try {
+        const res = await fetch(`/api/github/${username}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          errorBox.textContent = data.error || 'Something went wrong.';
+          errorBox.classList.add('visible');
+          return;
+        }
+
+        document.getElementById('avatar').src = data.avatar_url;
+        document.getElementById('name').textContent = data.name || data.login;
+        document.getElementById('login').textContent = '@' + data.login;
+        document.getElementById('bio').textContent = data.bio || 'No bio available.';
+        document.getElementById('followers').textContent = data.followers;
+        document.getElementById('repos').textContent = data.public_repos;
+        document.getElementById('profileLink').href = data.html_url;
+
+        profileCard.classList.add('visible');
+      } catch (err) {
+        errorBox.textContent = 'Network error — could not reach the server.';
+        errorBox.classList.add('visible');
+      }
+    }
+
+    searchBtn.addEventListener('click', searchUser);
+    usernameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') searchUser();
+    });
+  </script>
+</body>
+</html>
